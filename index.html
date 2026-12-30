@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hygiene Tracker</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef4f3;--card:#fff;--ink:#12302d;--line:#c5d8d5;--go:#0b7a69}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1d1c;--card:#182b29;--ink:#e6f2f0;--line:#31504c;--go:#2bb39c}}
+body{margin:0 auto;max-width:36rem;padding:1rem;background:var(--bg);color:var(--ink);font:1.05rem system-ui,sans-serif}
+input,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:.5rem;padding:.7rem}
+input{width:100%;box-sizing:border-box}
+button{cursor:pointer}
+ul{list-style:none;padding:0}
+li{display:flex;gap:.5rem;margin:.5rem 0}
+.task{flex:1;text-align:left;min-height:3.5rem}
+.done{background:var(--go);border-color:var(--go);color:#fff}
+small{display:block}
+form{display:flex;gap:.5rem}
+</style>
+</head>
+<body>
+<h1>Hygiene Tracker</h1>
+<p id="date"></p>
+<label for="name">Your name</label>
+<input id="name" placeholder="e.g. Ravi">
+<p id="status" role="status"></p>
+<ul id="list"></ul>
+<form id="add">
+  <input id="newTask" placeholder="New task" aria-label="New task" required>
+  <button>Add task</button>
+</form>
+<script>
+const $ = id => document.getElementById(id);
+const today = new Date().toLocaleDateString('en-CA');
+let data = {
+  tasks: ['Wash hands before shift', 'Clean kitchen counters', 'Check fridge temperature',
+          'Mop the floor', 'Empty dustbins', 'Clean washroom'],
+  log: {}
+};
+try { data = JSON.parse(localStorage.getItem('hygiene')) || data; } catch (e) {}
+
+function save() {
+  try { localStorage.setItem('hygiene', JSON.stringify(data)); }
+  catch (e) { alert('Could not save on this device.'); }
+}
+
+function render() {
+  const done = data.log[today] || (data.log[today] = {});
+  $('list').replaceChildren(...data.tasks.map((task, i) => {
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.className = 'task' + (done[task] ? ' done' : '');
+    btn.textContent = (done[task] ? '✓ ' : '') + task;
+    if (done[task]) {
+      const info = document.createElement('small');
+      info.textContent = `${done[task].by}, ${done[task].at}`;
+      btn.append(info);
+    }
+    btn.onclick = () => {
+      const by = $('name').value.trim();
+      if (done[task]) {
+        if (!confirm('Mark this task as not done?')) return;
+        delete done[task];
+      } else {
+        if (!by) { $('name').focus(); $('status').textContent = 'Enter your name first.'; return; }
+        done[task] = { by, at: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) };
+      }
+      save(); render();
+    };
+    const del = document.createElement('button');
+    del.textContent = '✕';
+    del.setAttribute('aria-label', 'Remove ' + task);
+    del.onclick = () => {
+      if (confirm(`Remove "${task}"?`)) { data.tasks.splice(i, 1); save(); render(); }
+    };
+    li.append(btn, del);
+    return li;
+  }));
+  const left = data.tasks.filter(t => !done[t]).length;
+  $('status').textContent = left ? `${left} of ${data.tasks.length} tasks left today` : 'All tasks done today';
+}
+
+$('add').onsubmit = e => {
+  e.preventDefault();
+  const task = $('newTask').value.trim();
+  if (task && !data.tasks.includes(task)) { data.tasks.push(task); save(); render(); }
+  e.target.reset();
+};
+$('date').textContent = new Date().toDateString();
+render();
+</script>
+</body>
+</html>
